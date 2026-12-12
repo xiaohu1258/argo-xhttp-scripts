@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-alpine.sh v2.3.0（Alpine 版 · 生成器 V2.3.0 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
+# install-alpine.sh v2.3.2（Alpine 版 · 生成器 V2.3.0 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
 # 本文件托管在 GitHub 公开仓库 xiaohu1258/argo-xhttp-scripts，本身不含任何域名、Token、UUID 或口令；
 # 全部参数从环境变量读取（ARGO_DOMAIN、ARGO_AUTH、ARGO_PORT、XPROTO 等）。
 # 机器自下载地址：https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/install-alpine.sh
@@ -39,6 +39,8 @@ CFIP="${CFIP:-www.teamviewer.com}"; CFPORT="${CFPORT:-443}"
 WATCHDOG="${WATCHDOG:-1}"; WATCHDOG_FAIL_LIMIT="${WATCHDOG_FAIL_LIMIT:-2}"
 XPROTO="${XPROTO:-trojan}"; SERVICE_MODE="nohup"  # XPROTO: XHTTP 线协议（vless/trojan），由生成器 export 传入，供 links.txt 校验用
 case "$XPROTO" in vless|trojan) ;; *) echo "[错误] XPROTO 只认 vless/trojan，当前：$XPROTO" >&2; exit 1;; esac
+EGRESS_IP="${EGRESS_IP:-4}"
+case "$EGRESS_IP" in 4|6) ;; *) echo "[错误] EGRESS_IP 只认 4/6，当前：$EGRESS_IP" >&2; exit 1;; esac
 case "${TARGET_OS:-alpine}" in alpine) ;; *) echo "[错误] TARGET_OS=${TARGET_OS} 与本脚本（alpine 版）不一致，请在生成器里选对系统后重新生成" >&2; exit 1;; esac
 # 内存档位提醒（V1.8）：上游 start.sh 读 cgroup 上限（v2 memory.max / v1
 # memory.limit_in_bytes）决定 Node 堆档位。隔离实测宿主机明明 8GB，cgroup 上限
@@ -359,6 +361,42 @@ fs.writeFileSync(file, src, "utf8");
 console.log("[信息] pkill 补丁命中：只杀自家 .tmp 子进程（.tmp/singbox、.tmp/web、.tmp/bot），不误杀同机别的节点");
 PKILL_PATCH_EOF
 node --check "$INSTALL_DIR/index.js" || { echo "[错误] pkill 补丁后 index.js 语法校验失败" >&2; exit 1; }
+# 出口 IP 补丁（V2.3.2）：EGRESS_IP=4|6 自己选，默认 IPv4。双栈机器不指定时系统优先 IPv6，
+# 用户查 IP 会看到 IPv6 出口；按选择给 Xray/sing-box 出站加 domainStrategy。
+node - "$INSTALL_DIR/index.js" "$EGRESS_IP" <<'EGRESS_PATCH_EOF'
+"use strict";
+const fs = require("fs");
+const file = process.argv[2];
+const egress = process.argv[3];
+let src = fs.readFileSync(file, "utf8");
+const xrayStrategy = egress === "6" ? "UseIPv6" : "UseIPv4";
+const singStrategy = egress === "6" ? "ipv6_only" : "ipv4_only";
+function replaceOnce(anchor, replacement, name) {
+  const i = src.indexOf(anchor);
+  if (i === -1) { console.error("[错误] 出口补丁锚点未找到: " + name + "，安装中止"); process.exit(1); }
+  if (src.indexOf(anchor, i + anchor.length) !== -1) { console.error("[错误] 出口补丁锚点出现多次: " + name + "，安装中止"); process.exit(1); }
+  src = src.slice(0, i) + replacement + src.slice(i + anchor.length);
+}
+replaceOnce(
+  'outbounds: [{ protocol: "freedom", tag: "direct" }]',
+  'outbounds: [{ protocol: "freedom", tag: "direct", settings: { domainStrategy: "' + xrayStrategy + '" } }]',
+  "xray-outbound"
+);
+replaceOnce(
+  'outbounds: [{ type: "direct", tag: "direct", udp_fragment: true }]',
+  'outbounds: [{ type: "direct", tag: "direct", udp_fragment: true, domain_strategy: "' + singStrategy + '" }]',
+  "singbox-outbound"
+);
+const otherXray = egress === "6" ? "UseIPv4" : "UseIPv6";
+const otherSing = egress === "6" ? "ipv4_only" : "ipv6_only";
+if (!src.includes(xrayStrategy) || !src.includes(singStrategy) || src.includes(otherXray) || src.includes(otherSing)) {
+  console.error("[错误] 出口补丁残留检查失败，安装中止"); process.exit(1);
+}
+fs.writeFileSync(file, src, "utf8");
+console.log("[信息] 出口补丁命中：EGRESS_IP=" + egress + "（" + xrayStrategy + " / " + singStrategy + "）");
+EGRESS_PATCH_EOF
+node --check "$INSTALL_DIR/index.js" || { echo "[错误] 出口补丁后 index.js 语法校验失败" >&2; exit 1; }
+
 # V1.8：先记下用户本次是否手动传了 UUID / TUIC_PASSWORD（填默认值之前），
 # 供结尾清理种子派生凭据文件时区分——手动传入的不删，只处理未传值的种子派生份。
 if [ -n "${UUID:-}" ]; then USER_UUID_PASSED=1; else USER_UUID_PASSED=0; fi
@@ -390,6 +428,7 @@ umask 077
   [ -n "$TUIC_PORT" ] && printf 'TUIC_PORT=%s\n' "$TUIC_PORT"
   [ -n "$DIRECT_PORT" ] && printf 'DIRECT_PORT=%s\n' "$DIRECT_PORT"
   [ -n "$SERVER_IP" ] && printf 'SERVER_IP=%s\n' "$SERVER_IP"
+  printf 'EGRESS_IP=%s\n' "$EGRESS_IP"
   true
 } > "$INSTALL_DIR/.env"
 chmod 600 "$INSTALL_DIR/.env"

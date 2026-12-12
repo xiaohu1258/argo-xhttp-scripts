@@ -1,6 +1,6 @@
 # argo-xhttp-scripts
 
-Argo XHTTP 命令生成器（V2.3.0）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
+Argo XHTTP 命令生成器（V2.3.2）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
 
 命令生成器：https://muse.ai/s/argo-xhttp-ming-ling-sheng-cheng-qi-xmr6xnfxixlixdxaa/NtW4aXFBZuAKTuXqhEzzoD6YH-1sNbR9zLLMJfiLL4s
 
@@ -45,6 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/
 | `UUID` | 否 | 留空真随机生成 | VLESS 用；Trojan 线时供 TUIC 用 |
 | `TUIC_PASSWORD` | 否 | 留空真随机生成 | TUIC 密码 |
 | `TROJAN_PASSWORD` | 否 | 留空真随机生成 | Trojan 口令（`XPROTO=trojan` 时用，只用字母、数字、`._~-`） |
+| `EGRESS_IP` | 否 | `4` | 出口 IP：`4`=IPv4 出口，`6`=IPv6 出口（双栈机器不指定时系统优先 IPv6） |
 | `TUIC_PORT` | 否 | 空（自动分配） | TUIC 固定 UDP 端口；NAT 容器还需在面板做 UDP 端口映射 |
 | `DIRECT_PORT` | 否 | 空（不启用） | 直连端口（上游取它优先于 `TUIC_PORT`） |
 | `SERVER_IP` | 否 | 空（自动探测） | 服务器公网 IPv4，TUIC / 直连用 |
