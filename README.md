@@ -1,6 +1,6 @@
 # argo-xhttp-scripts
 
-Argo XHTTP 命令生成器（V2.3.1）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
+Argo XHTTP 命令生成器（V2.3.2）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
 
 命令生成器：https://muse.ai/s/argo-xhttp-ming-ling-sheng-cheng-qi-xmr6xnfxixlixdxaa/NtW4aXFBZuAKTuXqhEzzoD6YH-1sNbR9zLLMJfiLL4s
 
@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/
 | `ARGO_AUTH` | 是 | — | Cloudflare 固定隧道 Token（长度须 > 30） |
 | `TARGET_OS` | 否 | 与脚本对应 | `alpine` / `debian`，与所跑脚本不一致会报错退出 |
 | `XPROTO` | 否 | `trojan` | XHTTP 线协议：`trojan`（默认）/ `vless`，只生成 h3 链接 |
-| `ARGO_PORT` | 否 | `8001` | Xray 本地回源端口，须与隧道回源地址一致 |
+| `ARGO_PORT` | 否 | `8443` | Xray 本地回源端口，须与隧道回源地址一致 |
 | `ARGO_PROTOCOL` | 否 | `quic` | cloudflared 隧道协议：`quic` / `http2` |
 | `ARGO_CONNECTIONS` | 否 | `1` | 隧道连接数 |
 | `CFIP` | 否 | `cmin2.pjq.cc.cd` | CDN 优选 IP / 域名 |

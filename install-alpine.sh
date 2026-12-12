@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-alpine.sh v2.3.1（Alpine 版 · 生成器 V2.3.1 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
+# install-alpine.sh v2.3.2（Alpine 版 · 生成器 V2.3.2 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
 # 本文件托管在 GitHub 公开仓库 xiaohu1258/argo-xhttp-scripts，本身不含任何域名、Token、UUID 或口令；
 # 全部参数从环境变量读取（ARGO_DOMAIN、ARGO_AUTH、ARGO_PORT、XPROTO 等）。
 # 机器自下载地址：https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/install-alpine.sh
@@ -34,7 +34,7 @@ case "$(uname -m)" in x86_64|aarch64) ;; *) echo "[错误] 只支持 amd64/arm64
 case "$ARGO_DOMAIN" in *.*) ;; *) echo "[错误] ARGO_DOMAIN 须为带点的域名" >&2; exit 1;; esac
 [ "${#ARGO_AUTH}" -gt 30 ] || { echo "[错误] ARGO_AUTH 长度须 > 30" >&2; exit 1; }
 if printf '%s' "$ARGO_AUTH" | grep -qE '[^A-Za-z0-9._~+/@=-]'; then echo "[错误] ARGO_AUTH 含非法字符（空格/引号/$ 等）" >&2; exit 1; fi
-ARGO_PORT="${ARGO_PORT:-8001}"; ARGO_PROTOCOL="${ARGO_PROTOCOL:-quic}"; ARGO_CONNECTIONS="${ARGO_CONNECTIONS:-1}"
+ARGO_PORT="${ARGO_PORT:-8443}"; ARGO_PROTOCOL="${ARGO_PROTOCOL:-quic}"; ARGO_CONNECTIONS="${ARGO_CONNECTIONS:-1}"
 CFIP="${CFIP:-cmin2.pjq.cc.cd}"; CFPORT="${CFPORT:-443}"
 WATCHDOG="${WATCHDOG:-1}"; WATCHDOG_FAIL_LIMIT="${WATCHDOG_FAIL_LIMIT:-2}"
 XPROTO="${XPROTO:-trojan}"; SERVICE_MODE="nohup"  # XPROTO: XHTTP 线协议（vless/trojan），由生成器 export 传入，供 links.txt 校验用
@@ -472,7 +472,7 @@ if command -v flock >/dev/null 2>&1; then flock -n 9 || exit 0; fi
 [ -f "$DIR/.env" ] || exit 0
 set -a; . "$DIR/.env"; set +a
 LOG="$DIR/watchdog.log"; STATE="$DIR/.watchdog-fails"
-FAIL_LIMIT="${WATCHDOG_FAIL_LIMIT:-2}"; PORT="${ARGO_PORT:-8001}"
+FAIL_LIMIT="${WATCHDOG_FAIL_LIMIT:-2}"; PORT="${ARGO_PORT:-8443}"
 log() { printf '%s %s\n' "$(date '+%F %T')" "$1" >> "$LOG"; }
 if [ -f "$LOG" ] && [ "$(wc -c < "$LOG" 2>/dev/null | tr -d ' ')" -gt 1048576 ]; then tail -n 1000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"; fi
 service_alive() {
