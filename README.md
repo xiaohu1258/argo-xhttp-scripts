@@ -1,8 +1,8 @@
 # argo-xhttp-scripts
 
-Argo XHTTP 命令生成器（V2.0）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装（ArgoSBX 式）。
+Argo XHTTP 命令生成器（V2.2.3）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
 
-节点方案上游：[eishare / Node.js — Argo XHTTP + TUIC](https://github.com/eishare/Node.js/tree/main/1.%20Argo%20XHTTP%2BTUIC)；外层 cron 看门狗思路参考 [0xdabiaoge / singbox-lite](https://github.com/0xdabiaoge/singbox-lite)。
+命令生成器：https://muse.ai/s/argo-xhttp-ming-ling-sheng-cheng-qi-xmr6xnfxixlixdxaa/NtW4aXFBZuAKTuXqhEzzoD6YH-1sNbR9zLLMJfiLL4s
 
 ## 脚本
 
