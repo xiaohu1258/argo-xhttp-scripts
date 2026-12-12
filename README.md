@@ -1,6 +1,6 @@
 # argo-xhttp-scripts
 
-Argo XHTTP 命令生成器（V2.2.4）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
+Argo XHTTP 命令生成器（V2.3.0）的安装脚本托管仓库。脚本本身**不含任何域名、Token、UUID 或口令**，全部参数从环境变量读取，缺必填变量会点名报错退出。参数由生成器页面调好后拼成几行 `export`，服务器粘贴短命令即可自行下载脚本安装。
 
 命令生成器：https://muse.ai/s/argo-xhttp-ming-ling-sheng-cheng-qi-xmr6xnfxixlixdxaa/NtW4aXFBZuAKTuXqhEzzoD6YH-1sNbR9zLLMJfiLL4s
 
@@ -11,7 +11,7 @@ Argo XHTTP 命令生成器（V2.2.4）的安装脚本托管仓库。脚本本身
 | `install-alpine.sh` | Alpine 3.19+（root，amd64/arm64） | `sh install-alpine.sh`（开头是 POSIX sh 引导，会先 `apk add --no-cache bash` 再用 Bash 跑安装主体） |
 | `install.sh` | Debian / Ubuntu（root，amd64/arm64） | `bash install.sh` |
 
-VLESS / Trojan 靠环境变量 `XPROTO` 在同一份脚本里分支，不需要两份变体。
+默认协议为 Trojan-XHTTP，只生成 h3 链接（h2 已全局移除）；VLESS 靠环境变量 `XPROTO=vless` 在同一份脚本里切换，同样只生成 h3 链接，不需要两份变体。
 
 ## 短命令示例（占位符，勿直接照抄）
 
@@ -36,7 +36,7 @@ curl -fsSL https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/
 | `ARGO_DOMAIN` | 是 | — | Cloudflare 固定隧道域名，如 `tunnel.example.com` |
 | `ARGO_AUTH` | 是 | — | Cloudflare 固定隧道 Token（长度须 > 30） |
 | `TARGET_OS` | 否 | 与脚本对应 | `alpine` / `debian`，与所跑脚本不一致会报错退出 |
-| `XPROTO` | 否 | `vless` | XHTTP 线协议：`vless` / `trojan` |
+| `XPROTO` | 否 | `trojan` | XHTTP 线协议：`trojan`（默认）/ `vless`，只生成 h3 链接 |
 | `ARGO_PORT` | 否 | `8001` | Xray 本地回源端口，须与隧道回源地址一致 |
 | `ARGO_PROTOCOL` | 否 | `quic` | cloudflared 隧道协议：`quic` / `http2` |
 | `ARGO_CONNECTIONS` | 否 | `1` | 隧道连接数 |
@@ -56,4 +56,4 @@ curl -fsSL https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/
 
 - 一个域名在 Cloudflare 后台只能指一个回源端口；域名已被别的节点占用时要另加域名或改回源端口。
 - 装完明文链接写在安装目录的 `links.txt`（权限 600）；`sub.txt` 只有中间一行是 Base64，不要整段复制。
-- 订阅能生成不代表隧道通了，以 cloudflared 日志出现「已连接边缘节点」与客户端 h2 → h3 → TUIC 实测为准。
+- 订阅能生成不代表隧道通了，以 cloudflared 日志出现「已连接边缘节点」与客户端 h3 → TUIC 实测为准。

@@ -1,5 +1,5 @@
 #!/bin/bash
-# install.sh v2.0（Debian/Ubuntu 版 · 生成器 V2.0 · VLESS/Trojan 靠 XPROTO 环境变量分支）
+# install.sh v2.3.0（Debian/Ubuntu 版 · 生成器 V2.3.0 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
 # 本文件托管在 GitHub 公开仓库 xiaohu1258/argo-xhttp-scripts，本身不含任何域名、Token、UUID 或口令；
 # 全部参数从环境变量读取（ARGO_DOMAIN、ARGO_AUTH、ARGO_PORT、XPROTO 等）。
 # 机器自下载地址：https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/install.sh
@@ -25,7 +25,7 @@ if printf '%s' "$ARGO_AUTH" | grep -qE '[^A-Za-z0-9._~+/@=-]'; then echo "[错�
 ARGO_PORT="${ARGO_PORT:-8001}"; ARGO_PROTOCOL="${ARGO_PROTOCOL:-quic}"; ARGO_CONNECTIONS="${ARGO_CONNECTIONS:-1}"
 CFIP="${CFIP:-www.teamviewer.com}"; CFPORT="${CFPORT:-443}"
 WATCHDOG="${WATCHDOG:-1}"; WATCHDOG_FAIL_LIMIT="${WATCHDOG_FAIL_LIMIT:-2}"
-XPROTO="${XPROTO:-vless}"; SERVICE_MODE="nohup"  # XPROTO: XHTTP 线协议（vless/trojan），由生成器 export 传入，供 links.txt 校验用
+XPROTO="${XPROTO:-trojan}"; SERVICE_MODE="nohup"  # XPROTO: XHTTP 线协议（vless/trojan），由生成器 export 传入，供 links.txt 校验用
 case "$XPROTO" in vless|trojan) ;; *) echo "[错误] XPROTO 只认 vless/trojan，当前：$XPROTO" >&2; exit 1;; esac
 case "${TARGET_OS:-debian}" in debian) ;; *) echo "[错误] TARGET_OS=${TARGET_OS} 与本脚本（debian 版）不一致，请在生成器里选对系统后重新生成" >&2; exit 1;; esac
 # 内存档位提醒（V1.8）：上游 start.sh 读 cgroup 上限（v2 memory.max / v1
@@ -191,7 +191,7 @@ SEED_PY_EOF
     CRED_CLEANUP_MSG="未开 TUIC，.tmp/tuic_password.txt 不存在，无需删除"
   fi
   # --- UUID 文件：Trojan 不开 TUIC 用不上；VLESS 仍在使用、绝不删 ---
-  if [ "${XPROTO:-vless}" = "trojan" ]; then
+  if [ "${XPROTO:-trojan}" = "trojan" ]; then
     if [ -f "$_uuid_file" ]; then
       _cur="$(tr -d '[:space:]' < "$_uuid_file" 2>/dev/null || echo '')"
       if [ "${USER_UUID_PASSED:-0}" = "1" ]; then
@@ -230,7 +230,7 @@ curl -fsSL --retry 2 --max-time 120 "$UPSTREAM_BASE/package.json" -o "$INSTALL_D
 node --check "$INSTALL_DIR/index.js" && bash -n "$INSTALL_DIR/start.sh" || { echo "[错误] 上游文件语法校验失败" >&2; exit 1; }
 if [ "$XPROTO" = "trojan" ]; then
 # Trojan 变体（V1.9 起靠 XPROTO 分支，VLESS 跳过）：启动服务前把上游 index.js 就地改成
-# Trojan 线（XHTTP + Argo + h2/h3 不变，TUIC 不动）。内嵌 Node 补丁做 3 处锚点替换，
+# Trojan 线（XHTTP + Argo，只生成 h3 链接，TUIC 不动）。内嵌 Node 补丁做 3 处锚点替换，
 # 任一锚点找不到就报错退出；替换完再跑 node --check。pkill 补丁紧随其后（两线共用）。
 node - "$INSTALL_DIR/index.js" <<'PATCH_EOF'
 // Trojan 变体补丁：把上游 index.js 就地改成 Trojan 线（3 处锚点替换；
@@ -275,21 +275,49 @@ replaceOnce("[1] TROJAN_PASSWORD 解析 + XHTTP path",
 replaceOnce("[2] Xray 入站改 Trojan",
   '          protocol: "vless",\n          settings: { clients: [{ id: UUID }], decryption: "none" },',
   '          protocol: "trojan",\n          settings: { clients: [{ password: TROJAN_PASSWORD }] },');
-// [3] 两条订阅链接改 trojan://（TUIC 链接不动，sub.txt 仍只取中间一行 Base64）。
-replaceOnce("[3] 订阅链接改 Trojan",
-  '    const argoLinkH2 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h2&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h2_argo_easyshare`;\nconst argoLinkH3 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h3&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h3_argo_easyshare`;',
-  '    const argoLinkH2 = `trojan://${TROJAN_PASSWORD}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h2&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h2_argo_eishare`;\nconst argoLinkH3 = `trojan://${TROJAN_PASSWORD}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h3&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h3_argo_eishare`;');
+// [3] 订阅链接改 trojan:// 且只保留 h3 一条（h2 全局移除；TUIC 链接不动，
+//     sub.txt 仍只取中间一行 Base64）。锚点扩到含两条 push 共四行。
+replaceOnce("[3] 订阅链接改 Trojan 只留 h3",
+  '    const argoLinkH2 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h2&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h2_argo_easyshare`;\nconst argoLinkH3 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h3&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h3_argo_easyshare`;\nglobalLinks.push(argoLinkH2);\nglobalLinks.push(argoLinkH3);',
+  '    const argoLinkH3 = `trojan://${TROJAN_PASSWORD}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h3&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h3_argo_eishare`;\nglobalLinks.push(argoLinkH3);');
 // 残留检查只认关键残留：vless:// 订阅链接或 Xray 入站 protocol: "vless"。
 // 上游注释/日志里出现 vless 这个词本身不算残留，不误杀（关键锚点替换失败
 // 已由上面 replaceOnce 直接报错退出）。
-if (/vless:\/\//i.test(src) || /protocol:\s*["']vless["']/i.test(src)) {
-  console.error("[错误] Trojan 补丁后仍残留 vless:// 链接或入站 protocol vless，安装中止");
+if (/vless:\/\//i.test(src) || /protocol:\s*["']vless["']/i.test(src) || /alpn=h2|argoLinkH2/.test(src)) {
+  console.error("[错误] Trojan 补丁后仍残留 vless:// 链接、入站 protocol vless 或 h2 链接，安装中止");
   process.exit(1);
 }
 fs.writeFileSync(file, src, "utf8");
 console.log("[信息] Trojan 补丁完成：3 处替换全部命中，index.js 已改成 Trojan 变体");
 PATCH_EOF
 node --check "$INSTALL_DIR/index.js" || { echo "[错误] Trojan 补丁后 index.js 语法校验失败" >&2; exit 1; }
+else
+# VLESS 线同样只保留 h3（h2 全局移除）：去掉 h2 链接定义与 push，只留 vless h3 一条。
+node - "$INSTALL_DIR/index.js" <<'H3_PATCH_EOF'
+"use strict";
+const fs = require("fs");
+const file = process.argv[2];
+let src = fs.readFileSync(file, "utf8");
+const anchor = '    const argoLinkH2 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h2&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h2_argo_easyshare`;\nconst argoLinkH3 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h3&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h3_argo_easyshare`;\nglobalLinks.push(argoLinkH2);\nglobalLinks.push(argoLinkH3);';
+const replacement = '    const argoLinkH3 = `vless://${UUID}@${CFIP}:${CFPORT}?encryption=none&security=tls&alpn=h3&sni=${domainTrim}&fp=chrome&type=xhttp&mode=auto&host=${domainTrim}&path=${encodeURIComponent(XHTTP_PATH)}#h3_argo_easyshare`;\nglobalLinks.push(argoLinkH3);';
+const i = src.indexOf(anchor);
+if (i === -1) {
+  console.error("[错误] VLESS h3 补丁锚点未找到，上游 index.js 可能已改版，安装中止");
+  process.exit(1);
+}
+if (src.indexOf(anchor, i + anchor.length) !== -1) {
+  console.error("[错误] VLESS h3 补丁锚点出现多次，安装中止");
+  process.exit(1);
+}
+src = src.slice(0, i) + replacement + src.slice(i + anchor.length);
+if (/alpn=h2|argoLinkH2/.test(src)) {
+  console.error("[错误] VLESS h3 补丁后仍残留 h2 链接，安装中止");
+  process.exit(1);
+}
+fs.writeFileSync(file, src, "utf8");
+console.log("[信息] VLESS h3 补丁命中：只保留 h3 一条链接");
+H3_PATCH_EOF
+node --check "$INSTALL_DIR/index.js" || { echo "[错误] VLESS h3 补丁后 index.js 语法校验失败" >&2; exit 1; }
 fi
 # pkill 误杀补丁（VLESS 与备用线都打）：上游 index.js 启动时按命令行全文
 # pkill -9 -f sing-box || pkill -9 -f xray || pkill -9 -f cloudflared，2026-12-11 真机上
@@ -477,26 +505,26 @@ echo "=================================================================="
 # 那不代表文件坏了，更不能拿它当链接条数。
 TUIC_UDP_PORT="${DIRECT_PORT:-}"
 if [ -z "$TUIC_UDP_PORT" ]; then TUIC_UDP_PORT="${TUIC_PORT:-}"; fi
-EXPECTED_LINKS=2; EXPECTED_TUIC=0
-if [ -n "$TUIC_UDP_PORT" ]; then EXPECTED_LINKS=3; EXPECTED_TUIC=1; fi
+EXPECTED_LINKS=1; EXPECTED_TUIC=0
+if [ -n "$TUIC_UDP_PORT" ]; then EXPECTED_LINKS=2; EXPECTED_TUIC=1; fi
 LINK_TOTAL="$(printf '%s\n' "$LINKS" | grep -c . || true)"
 X_LINK_COUNT="$(printf '%s\n' "$LINKS" | grep -c "^${XPROTO}://" || true)"
 TUIC_LINK_COUNT="$(printf '%s\n' "$LINKS" | grep -c '^tuic://' || true)"
 LINK_OK=0
-if [ "$LINK_TOTAL" = "$EXPECTED_LINKS" ] && [ "$X_LINK_COUNT" = "2" ] && [ "$TUIC_LINK_COUNT" = "$EXPECTED_TUIC" ]; then LINK_OK=1; fi
+if [ "$LINK_TOTAL" = "$EXPECTED_LINKS" ] && [ "$X_LINK_COUNT" = "1" ] && [ "$TUIC_LINK_COUNT" = "$EXPECTED_TUIC" ]; then LINK_OK=1; fi
 rm -f "$INSTALL_DIR/links.txt"
 if [ "$LINK_OK" = "1" ]; then
   printf '%s\n' "$LINKS" > "$INSTALL_DIR/links.txt"
   chmod 600 "$INSTALL_DIR/links.txt"
   echo "[信息] 明文链接已写入 $INSTALL_DIR/links.txt（权限 600，共 $LINK_TOTAL 条，按解码后的链接数计，不按 wc -l sub.txt）。以后想再取链接，直接 cat $INSTALL_DIR/links.txt 就能粘贴，不要 cat sub.txt（整段含横幅，粘贴到客户端用不了；直接 wc -l sub.txt 会显示 2，不代表文件坏了）"
 else
-  echo "[警告] 解码出的链接校验未通过（共 $LINK_TOTAL 条，期望 $EXPECTED_LINKS 条：2 条 ${XPROTO}:// + $EXPECTED_TUIC 条 tuic://），已拒绝写入 links.txt，避免留一个坏文件。请用页面上的取链接命令手动核对 sub.txt 中间一行，并查服务日志（$INSTALL_DIR/install.log，Debian systemd 另看 journalctl -u eishare-argo）" >&2
+  echo "[警告] 解码出的链接校验未通过（共 $LINK_TOTAL 条，期望 $EXPECTED_LINKS 条：1 条 ${XPROTO}://（h3） + $EXPECTED_TUIC 条 tuic://），已拒绝写入 links.txt，避免留一个坏文件。请用页面上的取链接命令手动核对 sub.txt 中间一行，并查服务日志（$INSTALL_DIR/install.log，Debian systemd 另看 journalctl -u eishare-argo）" >&2
 fi
 # V1.8：服务已起来、订阅已生成，此时处理不开 TUIC 的种子派生凭据文件
 # （Trojan 删 uuid.txt + tuic_password.txt；VLESS 只删 tuic_password.txt）。
 cleanup_seed_credentials
 echo "==================== 安装后自检 ===================="
-echo "订阅能生成不代表隧道通了，以 cloudflared 日志与客户端 h2 → h3 → TUIC 实测为准。"
+echo "订阅能生成不代表隧道通了，以 cloudflared 日志与客户端 h3 → TUIC 实测为准。"
 echo "[信息] 首次启动出现一次 socket hang up 后重试成功是已知 transient 现象，不是安装失败；下面等 Xray 回源端口真正监听、且 cloudflared 连上边缘节点（必过项）再判成功。"
 XRAY_OK=0
 if wait_xray_listening; then XRAY_OK=1; fi
@@ -554,7 +582,7 @@ else
   SELF_FAIL=$((SELF_FAIL + 1))
 fi
 if [ "$SELF_FAIL" = "0" ]; then
-  echo "自检全部通过。最后从客户端按 h2 → h3 → TUIC 逐个实测一遍才算通。"
+  echo "自检全部通过。最后从客户端按 h3 → TUIC 逐个实测一遍才算通。"
 else
   echo "[警告] 自检有 $SELF_FAIL 项未通过，按上面 ✗ 后面的下一步逐项排查；不要只看订阅已生成就当装好了。" >&2
 fi
@@ -578,4 +606,4 @@ if [ "${EDGE_OK:-0}" != "1" ]; then
   INSTALL_FAILED=1
 fi
 if [ "$INSTALL_FAILED" = "1" ]; then exit 1; fi
-echo "安装流程结束。测试顺序：先 h2，再 h3，最后 TUIC。改变量请改 $INSTALL_DIR/.env 后重启服务（systemctl restart eishare-argo）。"
+echo "安装流程结束。测试顺序：先 h3，最后 TUIC。改变量请改 $INSTALL_DIR/.env 后重启服务（systemctl restart eishare-argo）。"
