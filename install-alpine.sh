@@ -1,5 +1,5 @@
 #!/bin/sh
-# install-alpine.sh v2.3.0（Alpine 版 · 生成器 V2.3.0 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
+# install-alpine.sh v2.3.1（Alpine 版 · 生成器 V2.3.1 · 默认 Trojan-XHTTP，只生成 h3 链接；VLESS 靠 XPROTO 环境变量切换）
 # 本文件托管在 GitHub 公开仓库 xiaohu1258/argo-xhttp-scripts，本身不含任何域名、Token、UUID 或口令；
 # 全部参数从环境变量读取（ARGO_DOMAIN、ARGO_AUTH、ARGO_PORT、XPROTO 等）。
 # 机器自下载地址：https://raw.githubusercontent.com/xiaohu1258/argo-xhttp-scripts/main/install-alpine.sh
@@ -35,7 +35,7 @@ case "$ARGO_DOMAIN" in *.*) ;; *) echo "[错误] ARGO_DOMAIN 须为带点的域�
 [ "${#ARGO_AUTH}" -gt 30 ] || { echo "[错误] ARGO_AUTH 长度须 > 30" >&2; exit 1; }
 if printf '%s' "$ARGO_AUTH" | grep -qE '[^A-Za-z0-9._~+/@=-]'; then echo "[错误] ARGO_AUTH 含非法字符（空格/引号/$ 等）" >&2; exit 1; fi
 ARGO_PORT="${ARGO_PORT:-8001}"; ARGO_PROTOCOL="${ARGO_PROTOCOL:-quic}"; ARGO_CONNECTIONS="${ARGO_CONNECTIONS:-1}"
-CFIP="${CFIP:-www.teamviewer.com}"; CFPORT="${CFPORT:-443}"
+CFIP="${CFIP:-cmin2.pjq.cc.cd}"; CFPORT="${CFPORT:-443}"
 WATCHDOG="${WATCHDOG:-1}"; WATCHDOG_FAIL_LIMIT="${WATCHDOG_FAIL_LIMIT:-2}"
 XPROTO="${XPROTO:-trojan}"; SERVICE_MODE="nohup"  # XPROTO: XHTTP 线协议（vless/trojan），由生成器 export 传入，供 links.txt 校验用
 case "$XPROTO" in vless|trojan) ;; *) echo "[错误] XPROTO 只认 vless/trojan，当前：$XPROTO" >&2; exit 1;; esac
